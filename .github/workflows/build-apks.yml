@@ -1,0 +1,66 @@
+name: Build APKs
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+          validate-wrappers: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install openpyxl
+        run: pip install openpyxl
+
+      - name: Generate and build one APK per Excel
+        run: |
+          mkdir -p output
+          shopt -s nullglob
+          found=0
+          for f in checklists/*.xlsx; do
+            found=1
+            echo "==================== $f ===================="
+            props=$(python build-tools/generate.py "$f" app/src/main/assets/index.html)
+            APP_ID=$(echo "$props" | cut -d'|' -f1)
+            APP_NAME=$(echo "$props" | cut -d'|' -f2)
+            OUT_NAME=$(echo "$props" | cut -d'|' -f3)
+            echo "Compilando: $APP_NAME  ($APP_ID)"
+            gradle clean assembleDebug --no-daemon -PappId="$APP_ID" -PappName="$APP_NAME"
+            cp app/build/outputs/apk/debug/app-debug.apk "output/${OUT_NAME}.apk"
+            echo "OK -> output/${OUT_NAME}.apk"
+          done
+          if [ "$found" = "0" ]; then
+            echo "No hay archivos .xlsx en checklists/."
+            exit 1
+          fi
+          ls -la output
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: APKs
+          path: output/*.apk
+          if-no-files-found: error
