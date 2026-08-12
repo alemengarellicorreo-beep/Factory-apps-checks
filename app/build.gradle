@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+}
+
+def appId = project.findProperty('appId') ?: 'com.megatlon.checkgym'
+def appName = project.findProperty('appName') ?: 'Check Recorrida'
+
+android {
+    namespace 'com.megatlon.checkgym'
+    compileSdk 34
+
+    signingConfigs {
+        shared {
+            storeFile file('keystore/checkgym.jks')
+            storePassword 'checkgym'
+            keyAlias 'checkgym'
+            keyPassword 'checkgym'
+        }
+    }
+
+    defaultConfig {
+        applicationId appId
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        resValue "string", "app_name", appName
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.shared
+        }
+        release {
+            signingConfig signingConfigs.shared
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+}

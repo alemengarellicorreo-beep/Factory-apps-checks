@@ -53,9 +53,10 @@ jobs:
             echo "OK -> output/${OUT_NAME}.apk"
           done
           if [ "$found" = "0" ]; then
-            echo "No hay archivos .xlsx en checklists/."
+            echo "No hay archivos .xlsx en la carpeta checklists/. Agrega al menos uno."
             exit 1
           fi
+          echo "==================== APKs generadas ===================="
           ls -la output
 
       - name: Upload APKs
