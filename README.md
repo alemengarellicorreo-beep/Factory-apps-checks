@@ -38,6 +38,27 @@ el Excel con el mismo formato (verde = OK, rojo = No OK) a Descargas o por mail.
 
 
 
+
+## Dos tipos de app (se detectan solos)
+
+La fábrica reconoce sola qué clase de Excel dejaste:
+
+- **Checklist** (recorridas/inspecciones): cada ítem se marca OK/No (o OK/Reg/No
+  si la hoja tiene `OK/REG/NO` en D1). Es el caso de Rosario y Pileta.
+- **Control de stock**: si una hoja tiene encabezados **IDEAL** y **REAL**
+  (fila de títulos: MATERIALES | IDEAL | REAL | DESVIO | ESTADO | OBSERVACIONES),
+  se arma la app de inventario:
+    - REAL arranca en el valor IDEAL, con botones – / + (y se puede tipear).
+    - DESVIO se calcula solo (REAL - IDEAL) y se muestra en vivo.
+    - ESTADO con 3 botones: Ok (verde) / C. Parcial (amarillo) / C. Total (rojo).
+    - Observaciones a texto libre.
+  El Excel exportado respeta las pestañas, pone la fórmula del desvío y pinta el estado.
+
+En ambos casos: una pestaña del Excel = una solapa en la app. Y el nombre del
+archivo sigue siendo el nombre de la app.
+
+---
+
 ## Varias pestañas y puntaje
 
 - Si el Excel tiene **varias pestañas**, la app las muestra como **solapas** arriba

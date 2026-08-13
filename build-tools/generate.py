@@ -42,6 +42,63 @@ def is_upper_name(a):
     return len(letters) >= 2 and all(c.isupper() for c in letters)
 
 
+# ---------------- STOCK ----------------
+def find_stock_header(ws):
+    """Devuelve (fila_header, {col_name: idx}) si la hoja parece de stock, si no None."""
+    for r in range(1, min(ws.max_row, 8) + 1):
+        row = {}
+        for c in range(1, ws.max_column + 1):
+            v = ws.cell(row=r, column=c).value
+            if isinstance(v, str):
+                row[v.strip().upper()] = c
+        keys = " ".join(row.keys())
+        if "IDEAL" in keys and "REAL" in keys:
+            cols = {}
+            for k, idx in row.items():
+                if "IDEAL" in k: cols["ideal"] = idx
+                elif "REAL" in k: cols["real"] = idx
+                elif "DESVIO" in k or "DESV" in k: cols["desvio"] = idx
+                elif "ESTADO" in k: cols["estado"] = idx
+                elif "OBSERVAC" in k: cols["obs"] = idx
+                elif "MATERIAL" in k: cols["item"] = idx
+            cols.setdefault("item", 1)
+            return r, cols
+    return None
+
+
+def is_stock_file(wb):
+    for ws in wb.worksheets:
+        if find_stock_header(ws):
+            return True
+    return False
+
+
+def parse_stock_sheet(ws):
+    hdr = find_stock_header(ws)
+    if not hdr:
+        return None
+    hrow, cols = hdr
+    title = ws.cell(row=1, column=2).value
+    title = str(title).strip() if title else ws.title
+    period = ws.cell(row=2, column=2).value
+    period = str(period).strip() if period else ""
+    items = []
+    icol = cols.get("item", 1)
+    ideal_col = cols.get("ideal")
+    for r in range(hrow + 1, ws.max_row + 1):
+        name = ws.cell(row=r, column=icol).value
+        if name is None or str(name).strip() == "":
+            continue
+        ideal = ws.cell(row=r, column=ideal_col).value if ideal_col else None
+        try:
+            ideal = int(ideal)
+        except (TypeError, ValueError):
+            ideal = 0
+        items.append({"name": str(name).strip(), "ideal": ideal})
+    return {"name": ws.title, "title": title, "period": period, "items": items}
+
+
+# ---------------- CHECKLIST ----------------
 def detect_mode(ws):
     # Marcador en D1 (a la derecha del titulo) o B1 si la fila 1 no esta combinada.
     marks = []
@@ -99,7 +156,6 @@ def main():
     xlsx_path = sys.argv[1]
     out_path = sys.argv[2]
     here = os.path.dirname(os.path.abspath(__file__))
-    template_path = os.path.join(here, "template", "index.html")
 
     stem = os.path.splitext(os.path.basename(xlsx_path))[0].strip()
     app_name = stem
@@ -107,19 +163,31 @@ def main():
     out_name = re.sub(r'\s+', '_', stem)
 
     wb = openpyxl.load_workbook(xlsx_path, data_only=True)
-    sheets = [parse_sheet(ws) for ws in wb.worksheets]
-    sheets = [s for s in sheets if s["sections"]]
 
-    total_items = sum(len(sec["items"]) for s in sheets for sec in s["sections"])
-    log(f"  App name : {app_name}   (id {app_id})")
-    log(f"  Hojas    : {len(sheets)}")
-    for s in sheets:
-        n_items = sum(len(sec['items']) for sec in s['sections'])
-        log(f"    - '{s['name']}'  modo={s['mode']}  sectores={len(s['sections'])}  items={n_items}")
-    if total_items == 0:
+    if is_stock_file(wb):
+        sheets = [parse_stock_sheet(ws) for ws in wb.worksheets]
+        sheets = [s for s in sheets if s and s["items"]]
+        total = sum(len(s["items"]) for s in sheets)
+        log(f"  App name : {app_name}   (id {app_id})")
+        log(f"  Tipo     : STOCK | hojas: {len(sheets)}")
+        for s in sheets:
+            log(f"    - '{s['name']}'  items={len(s['items'])}")
+        app = {"name": app_name, "key": slug_pkg(stem), "type": "stock", "sheets": sheets}
+        template_path = os.path.join(here, "template-stock", "index.html")
+    else:
+        sheets = [parse_sheet(ws) for ws in wb.worksheets]
+        sheets = [s for s in sheets if s["sections"]]
+        total = sum(len(sec["items"]) for s in sheets for sec in s["sections"])
+        log(f"  App name : {app_name}   (id {app_id})")
+        log(f"  Tipo     : CHECKLIST | hojas: {len(sheets)}")
+        for s in sheets:
+            n_items = sum(len(sec['items']) for sec in s['sections'])
+            log(f"    - '{s['name']}'  modo={s['mode']}  sectores={len(s['sections'])}  items={n_items}")
+        app = {"name": app_name, "key": slug_pkg(stem), "sheets": sheets}
+        template_path = os.path.join(here, "template", "index.html")
+
+    if total == 0:
         log("  ADVERTENCIA: no se detectaron items.")
-
-    app = {"name": app_name, "key": slug_pkg(stem), "sheets": sheets}
 
     tpl = open(template_path, encoding="utf-8").read()
     tpl = tpl.replace("@@APP_JSON@@", json.dumps(app, ensure_ascii=False))
